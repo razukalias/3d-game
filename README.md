@@ -1,16 +1,13 @@
 # Ash & Salt: grey-box prototype 1
 
-## Set up
-This repository holds the game code. The first time, add Unity's own project files:
+## Run it
+1. In Unity Hub, choose Add > Add project from disk and pick this folder (Unity 6000.7.1f1).
+2. Open Assets/AshAndSalt/Scenes/Greybox and press Play.
 
-1. Clone this repository.
-2. In Unity Hub, create a new 3D project somewhere else (Unity 2021.3.33 or newer), then close Unity.
-3. Copy the `Packages` and `ProjectSettings` folders from that project into this repository.
-4. In Unity Hub, choose Add > Add project from disk and pick this repository.
-5. Edit > Project Settings > Player > Other Settings > Active Input Handling: choose "Input Manager (Old)". Unity restarts.
-6. In a new scene, create an empty GameObject and add the "Greybox" component to it.
-7. Save the scene and press Play.
-8. Commit `Packages`, `ProjectSettings`, your scene and the `.meta` files Unity creates.
+## Put it on an Android phone
+1. Turn on USB debugging on the phone and connect it with a cable.
+2. File > Build Profiles > Android > Switch Platform.
+3. Press Build And Run.
 
 ## Controls
 | Action | Phone | Computer |

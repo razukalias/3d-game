@@ -19,3 +19,5 @@
 *.sln
 *.user
 .DS_Store
+*.slnx
+/ProjectSettings/PackageManager.policy

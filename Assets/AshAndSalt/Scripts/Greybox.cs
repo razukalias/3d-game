@@ -7,6 +7,10 @@ namespace AshAndSalt
     {
         const float ArenaHalf = 9;
 
+        [Tooltip("Used for every shape. It also makes sure its shader is included in phone builds.")]
+        [SerializeField] Material shapeMaterial = null;
+
+        static Material sharedShapeMaterial;
         static string message = "";
         static float messageUntil;
 
@@ -31,7 +35,9 @@ namespace AshAndSalt
             g.transform.SetParent(parent, false);
             g.transform.localPosition = at;
             g.transform.localScale = size;
-            g.GetComponent<Renderer>().material.color = colour;
+            Renderer shape = g.GetComponent<Renderer>();
+            if (sharedShapeMaterial != null) shape.sharedMaterial = sharedShapeMaterial;
+            shape.material.color = colour;
             return g;
         }
 
@@ -48,6 +54,7 @@ namespace AshAndSalt
 
         void Awake()
         {
+            sharedShapeMaterial = shapeMaterial;
             Application.targetFrameRate = 60;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
 
