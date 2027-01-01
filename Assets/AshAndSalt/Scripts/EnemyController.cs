@@ -6,15 +6,18 @@ namespace AshAndSalt
     public class EnemyController : MonoBehaviour
     {
         const float HostSpeed = 2.4f, DemonSpeed = 3.4f;
-        const float AttackRange = 2, HitRange = 2.6f, AttackPause = 1.4f;
-        const float LungeWarning = 0.8f, LungeDamage = 15;
-        const float SlashWarning = 0.6f, SlashDamage = 20;
+        const float AttackRange = 2, HitRange = 2.6f, AttackPause = 1.7f;
+        const float LungeWarning = 1.0f, LungeDamage = 15;
+        const float SlashWarning = 0.8f, SlashDamage = 20;
 
         static readonly Color HostColour = new Color(0.6f, 0.12f, 0.15f);
         static readonly Color DemonColour = new Color(0.08f, 0.05f, 0.08f);
 
         public EnemyModel Model { get; } = new EnemyModel();
         public Vector3 Position => Active.position;
+
+        /// <summary>1 when an attack warning starts, falling to 0 when the hit lands. 0 when there is no warning.</summary>
+        public float Warning => warned ? Mathf.Clamp01(warning / (DemonActive ? SlashWarning : LungeWarning)) : 0;
 
         PlayerController player;
         Transform host, demon;

@@ -11,6 +11,8 @@ namespace AshAndSalt
         [SerializeField] Material shapeMaterial = null;
 
         static Material sharedShapeMaterial;
+        public static Material ShapeMaterial => sharedShapeMaterial;
+
         static string message = "";
         static float messageUntil;
 
@@ -151,6 +153,8 @@ namespace AshAndSalt
                     Bar(ex, y + line * 2.2f, w, line, e.TimeLeft / Tuning.OutsideTime, Color.grey, $"Returns in {e.TimeLeft:0.0} s", text);
             }
 
+            if (enemy.Warning > 0) DrawWarning(h);
+
             foreach (TouchPad.PadButton b in pad.Buttons)
             {
                 Vector2 c = pad.Centre(b);
@@ -171,6 +175,27 @@ namespace AshAndSalt
                 Fill(r, new Color(0, 0, 0, 0.6f));
                 GUI.Label(r, big, centre);
             }
+        }
+
+        /// <summary>A mark above the enemy's head, with a bar that runs out when the hit lands.</summary>
+        void DrawWarning(float h)
+        {
+            Vector3 at = Camera.main.WorldToScreenPoint(enemy.Position + Vector3.up * 2.3f);
+            if (at.z <= 0) return;
+            float size = h * 0.1f;
+            float x = Mathf.Clamp(at.x, size, Screen.width - size);
+            float y = Mathf.Clamp(h - at.y, size * 2, h - size);
+            var mark = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = (int)size, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerCenter
+            };
+            var r = new Rect(x - size, y - size * 1.6f, size * 2, size * 1.5f);
+            mark.normal.textColor = Color.black;
+            GUI.Label(new Rect(r.x + size * 0.05f, r.y + size * 0.05f, r.width, r.height), "!", mark);
+            mark.normal.textColor = Color.yellow;
+            GUI.Label(r, "!", mark);
+            Fill(new Rect(x - size * 0.75f, y, size * 1.5f, size * 0.14f), new Color(0, 0, 0, 0.6f));
+            Fill(new Rect(x - size * 0.75f, y, size * 1.5f * enemy.Warning, size * 0.14f), Color.yellow);
         }
 
         static void Bar(float x, float y, float w, float h, float value, Color colour, string label, GUIStyle style)

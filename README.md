@@ -28,5 +28,9 @@ Yellow means an attack is coming.
 Weapon, chain and grip numbers are at the top of Assets/AshAndSalt/Scripts/CombatCore.cs.
 Enemy speed, warnings and damage are at the top of Assets/AshAndSalt/Scripts/EnemyController.cs.
 
+## Characters
+Models are in Assets/AshAndSalt/Resources/Characters. To swap in a better one, replace Mara.fbx and its textures
+and keep the same animation names (Idle, Run, Dodge, Punch1-3, Shoot, Flame, ChainThrow, ChainHold, ChainPull, Hit, Death).
+
 ## Not in this version
 Sigils, the grab attack, the puzzle, the boss, sound and vibration.
