@@ -86,9 +86,9 @@ namespace AshAndSalt
             fill = new GameObject("Fill light").AddComponent<Light>();
             fill.transform.SetParent(transform, false);
             fill.type = LightType.Point;
-            fill.color = new Color(0.80f, 0.86f, 1);
+            fill.color = new Color(1, 0.94f, 0.86f);
             fill.range = 4;
-            fill.intensity = 0.6f;
+            fill.intensity = 1.0f;
 
             offsetNow = CameraOffset;
             Listen();

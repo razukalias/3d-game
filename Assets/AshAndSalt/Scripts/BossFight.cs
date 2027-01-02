@@ -361,7 +361,7 @@ namespace AshAndSalt
             S.Viktor.gameObject.SetActive(false);
             S.Player.Combat = false;
             S.Player.Focus = null;
-            S.Player.CameraOffset = new Vector3(0.5f, 2.2f, -2.7f);
+            S.Player.CameraOffset = new Vector3(0.6f, 2.05f, -1.7f);
             S.Player.Teleport(Centre, 0);
             S.Pad.Mode = TouchPad.Layout.ChainOnly;
             Sfx.Play("SFX-PUZ-01_Mirror_Crack");
@@ -387,7 +387,14 @@ namespace AshAndSalt
             if (caught >= 0) { Caught(dt); return; }
 
             if (shuffle >= 0 && (shuffle += dt) > 0.6f) { shuffle = -1; Shuffle(); }
-            foreach (Figure f in figures) MoveFigure(f, dt);
+            foreach (Figure f in figures)
+            {
+                MoveFigure(f, dt);
+                // Nobody may stand right in front of the picture.
+                Vector3 gap = f.Body.position - S.Camera.transform.position;
+                gap.y = 0;
+                if (f.View != null) f.View.Show(gap.magnitude > 1.1f);
+            }
             Sounds(dt);
             if (!saidPip && Age > 18 && !Sfx.Speaking)
             {
@@ -567,6 +574,7 @@ namespace AshAndSalt
         class Eruption { public Transform Mark, Flame; public Vector3 At; public float Time; public bool Hit; }
 
         const float OpenTime = 4.5f, EruptTell = 1.15f, EruptRadius = 1.05f, EruptDamage = 20, SlipDamage = 10, ChainReach = 7;
+        const float Sunk = 0.75f; // how deep his lower half is hidden
         static readonly Vector3 HostPlace = new Vector3(0.6f, 0, 1.5f), KingPlace = new Vector3(0.6f, 0, 2.15f);
         static readonly string[] Lines = { "Ecce crucem Domini", "fugite partes adversae", "Exorcizo te, immunde spiritus" };
 
@@ -575,6 +583,7 @@ namespace AshAndSalt
         float time, nextFire;
         int line, firesLeft;
         Transform host, king;
+        Light glare;
         CharacterView hostView, kingView;
         LatinLine tracing;
         bool saidHold;
@@ -597,6 +606,12 @@ namespace AshAndSalt
             kingView = CharacterView.Create("Ashmedai", king, World.ShapeMaterial, 1.6f);
             if (kingView != null) { kingView.Tint(new Color(1.5f, 1.35f, 1.3f)); kingView.Loop("Idle"); }
 
+            glare = new GameObject("King light").AddComponent<Light>();
+            glare.type = LightType.Point;
+            glare.color = new Color(1, 0.45f, 0.18f);
+            glare.range = 4.5f;
+            glare.transform.position = KingPlace + new Vector3(-0.9f, 2.3f, -1.5f);
+
             S.Player.Combat = false;
             S.Player.Focus = host;
             S.Player.CameraOffset = new Vector3(0.9f, 2.35f, -3.6f);
@@ -613,11 +628,12 @@ namespace AshAndSalt
         protected override void Play(float dt)
         {
             time += dt;
+            glare.intensity = 3.5f + 1.5f * Mathf.PerlinNoise(Age * 6, 3);
             UpdateFires(dt);
             switch (step)
             {
                 case Step.Rising:
-                    king.position = KingPlace + Vector3.down * Mathf.Lerp(2.6f, 0.95f, Mathf.SmoothStep(0, 1, time / 2.2f));
+                    king.position = KingPlace + Vector3.down * Mathf.Lerp(2.6f, Sunk, Mathf.SmoothStep(0, 1, time / 2.2f));
                     if (time > 3) StartAttack();
                     break;
 
@@ -649,7 +665,7 @@ namespace AshAndSalt
 
                 case Step.Line:
                     S.Player.HoldChain(king.position + Vector3.up * 2.0f);
-                    king.position = KingPlace + Vector3.down * 0.95f + Vector3.right * Mathf.Sin(Age * 19) * 0.03f;
+                    king.position = KingPlace + Vector3.down * Sunk + Vector3.right * Mathf.Sin(Age * 19) * 0.03f;
                     tracing.Update(dt);
                     if (!saidHold && time > 4 && !tracing.Started)
                     {
@@ -780,6 +796,7 @@ namespace AshAndSalt
             fires.Clear();
             if (host != null) Object.Destroy(host.gameObject);
             if (king != null) Object.Destroy(king.gameObject);
+            if (glare != null) Object.Destroy(glare.gameObject);
             Sfx.Ambience("SFX-AMB-05_Room14_Burning", 0.8f);
         }
     }

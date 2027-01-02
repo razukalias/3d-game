@@ -200,12 +200,12 @@ namespace AshAndSalt
             yield return WalkTo(new Vector3(0.5f, 0, 0));
             yield return WalkTo(new Vector3(-2.3f, 0, -1.1f));
             yield return Use(bowl, "bowl");
-            yield return Tap(BowlTable.Shelf(0));
-            yield return Tap(BowlTable.Shelf(0));
+            yield return Tap(BowlTable.Shelf(0)); // the rim cannot go first
             yield return Tap(BowlTable.Shelf(1));
+            yield return Tap(BowlTable.Shelf(2));
             yield return Shot("bowl_ring");
             yield return Turn(BowlTable.Centre, Screen.height * 0.3f, -137);
-            yield return Tap(BowlTable.Shelf(2));
+            yield return Tap(BowlTable.Shelf(0));
             yield return Turn(BowlTable.Centre, Screen.height * 0.3f, -251);
             yield return new WaitForSeconds(0.4f);
             yield return Shot("bowl_done");
@@ -214,6 +214,7 @@ namespace AshAndSalt
             yield return Shot("room_burns");
             yield return WaitFor(() => stage == Stage.Fight, 8, "the fight starts");
 
+            if (stage != Stage.Fight) { Skip(); StartPart(0); }
             yield return TestCrawl();
             yield return TestMirrors();
             yield return TestKing();

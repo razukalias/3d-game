@@ -295,7 +295,7 @@ namespace AshAndSalt
         public void Shadow(Transform owner, float size)
         {
             if (shadowTexture == null)
-                shadowTexture = Painted(64, 64, (u, v) => new Color(0, 0, 0, 0.8f * Mathf.SmoothStep(0, 1, 1.25f * (1 - 2 * new Vector2(u - 0.5f, v - 0.5f).magnitude))));
+                shadowTexture = Painted(64, 64, (u, v) => new Color(0, 0, 0, 0.93f * Mathf.SmoothStep(0, 1, 1.7f * (1 - 2 * new Vector2(u - 0.5f, v - 0.5f).magnitude))));
             Transform t = Glow(Vector3.zero, shadowTexture, Color.white);
             t.name = "Shadow";
             Material m = t.GetComponent<Renderer>().material;
@@ -309,6 +309,7 @@ namespace AshAndSalt
         public void SetFire(bool burning)
         {
             string state = burning ? "_Fire" : "_Night";
+            foreach (Material m in new[] { atlasA, atlasB }) m.SetColor("_EmissionColor", Color.white * (burning ? 1.5f : 1.9f));
             atlasA.SetTexture("_EmissionMap", Texture("RoomA" + state));
             atlasB.SetTexture("_EmissionMap", Texture("RoomB" + state));
             fireRoot.gameObject.SetActive(burning);
@@ -318,7 +319,7 @@ namespace AshAndSalt
             neon.color = burning ? new Color(1, 0.42f, 0.12f) : new Color(1, 0.14f, 0.12f);
             neon.transform.localPosition = burning ? new Vector3(-3.2f, 1.6f, 0) : new Vector3(0.8f, 1.9f, 2.9f);
             bedLight.enabled = !burning;
-            RenderSettings.ambientLight = burning ? new Color(0.34f, 0.22f, 0.15f) : new Color(0.26f, 0.24f, 0.27f);
+            RenderSettings.ambientLight = burning ? new Color(0.60f, 0.45f, 0.36f) : new Color(0.50f, 0.46f, 0.48f);
         }
 
         void Update()

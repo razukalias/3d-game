@@ -244,6 +244,8 @@ namespace AshAndSalt
             if (hold > HoldTime) Solved = true;
         }
 
+        static float Place(Rect band, float f) => band.x + band.width * (0.05f + 0.9f * (f - Low) / (High - Low));
+
         protected override void Draw()
         {
             Help("Turn the dial. Listen under the static.");
@@ -252,12 +254,12 @@ namespace AshAndSalt
             Hud.Fill(band, clear ? new Color(0.75f, 0.5f, 0.16f) : new Color(0.42f, 0.28f, 0.10f));
             for (int f = (int)Low; f <= High; f++)
             {
-                float x = band.x + band.width * (f - Low) / (High - Low);
+                float x = Place(band, f);
                 bool big = f % 4 == 0;
                 Hud.Fill(new Rect(x - 1, band.y, 2, band.height * (big ? 0.35f : 0.2f)), Color.black);
                 if (big) GUI.Label(new Rect(x - H * 0.06f, band.y + band.height * 0.36f, H * 0.12f, H * 0.06f), $"<color=#1a1008>{f}</color>", Hud.Text(0.032f, TextAnchor.MiddleCenter, FontStyle.Bold));
             }
-            float needle = band.x + band.width * (tuned - Low) / (High - Low);
+            float needle = Place(band, tuned);
             Hud.Fill(new Rect(needle - H * 0.004f, band.y, H * 0.008f, band.height), new Color(0.8f, 0.05f, 0.05f));
             Hud.Picture(knob, Centre, Size, turn);
         }

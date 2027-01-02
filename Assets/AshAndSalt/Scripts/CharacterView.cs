@@ -68,6 +68,11 @@ namespace AshAndSalt
             foreach (Material m in materials) Destroy(m);
         }
 
+        public void Show(bool visible)
+        {
+            foreach (var part in GetComponentsInChildren<SkinnedMeshRenderer>()) part.enabled = visible;
+        }
+
         public void Tint(Color colour)
         {
             foreach (Material m in materials) m.color = colour;
