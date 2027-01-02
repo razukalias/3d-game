@@ -88,7 +88,7 @@ namespace AshAndSalt
             fill.type = LightType.Point;
             fill.color = new Color(0.80f, 0.86f, 1);
             fill.range = 4;
-            fill.intensity = 1.1f;
+            fill.intensity = 0.6f;
 
             offsetNow = CameraOffset;
             Listen();
@@ -355,7 +355,7 @@ namespace AshAndSalt
             offsetNow = Vector3.Lerp(offsetNow, CameraOffset, ease);
             pitchNow = Mathf.Lerp(pitchNow, CameraPitch, ease);
             DrawChain();
-            fill.transform.position = transform.position + turn * new Vector3(1.0f, 2.3f, -1.5f);
+            fill.transform.position = CameraLimit(transform.position + turn * new Vector3(0.5f, 2.2f, -0.9f));
             if (Locked) return; // a puzzle may be using the camera
             Vector3 target = CameraLimit(transform.position + turn * offsetNow);
             cam.position = CameraLimit(Vector3.Lerp(cam.position, target, 1 - Mathf.Exp(-12 * Time.deltaTime)));
