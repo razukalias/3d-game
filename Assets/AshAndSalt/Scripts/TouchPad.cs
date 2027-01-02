@@ -7,12 +7,12 @@ namespace AshAndSalt
     [DefaultExecutionOrder(-100)]
     public class TouchPad : MonoBehaviour
     {
-        public enum Button { Attack, Dodge, Salt, Flame, Chain }
+        public enum Button { Attack, Dodge, Salt, Flame, Chain, Use }
 
         public class PadButton
         {
             public Button Id;
-            public string Label;
+            public string Label, Key;
             public Vector2 Offset; // from the bottom right corner, in button widths
         }
 
@@ -26,14 +26,28 @@ namespace AshAndSalt
             public bool Swiped;
         }
 
-        public readonly PadButton[] Buttons =
+        static readonly PadButton[] fight =
         {
-            new PadButton { Id = Button.Attack, Label = "HIT\nJ", Offset = new Vector2(1.0f, 0.9f) },
-            new PadButton { Id = Button.Dodge, Label = "DODGE\nSpace", Offset = new Vector2(2.2f, 0.7f) },
-            new PadButton { Id = Button.Salt, Label = "SALT\nK", Offset = new Vector2(1.0f, 2.1f) },
-            new PadButton { Id = Button.Flame, Label = "FIRE\nhold L", Offset = new Vector2(2.2f, 1.9f) },
-            new PadButton { Id = Button.Chain, Label = "CHAIN\nI", Offset = new Vector2(3.4f, 1.3f) },
+            new PadButton { Id = Button.Attack, Label = "HIT", Key = "J", Offset = new Vector2(1.0f, 0.9f) },
+            new PadButton { Id = Button.Dodge, Label = "DODGE", Key = "Space", Offset = new Vector2(2.2f, 0.7f) },
+            new PadButton { Id = Button.Salt, Label = "SALT", Key = "K", Offset = new Vector2(1.0f, 2.1f) },
+            new PadButton { Id = Button.Flame, Label = "FIRE", Key = "hold L", Offset = new Vector2(2.2f, 1.9f) },
+            new PadButton { Id = Button.Chain, Label = "CHAIN", Key = "I", Offset = new Vector2(3.4f, 1.3f) },
         };
+
+        static readonly PadButton[] explore =
+        {
+            new PadButton { Id = Button.Use, Label = "USE", Key = "F", Offset = new Vector2(1.0f, 0.9f) },
+            new PadButton { Id = Button.Dodge, Label = "DODGE", Key = "Space", Offset = new Vector2(2.2f, 0.7f) },
+            new PadButton { Id = Button.Flame, Label = "LIGHT", Key = "L", Offset = new Vector2(2.2f, 1.9f) },
+        };
+
+        static readonly PadButton[] none = { };
+
+        public enum Layout { Fight, Explore, Hidden }
+        public Layout Mode = Layout.Fight;
+
+        public PadButton[] Buttons => Mode == Layout.Fight ? fight : Mode == Layout.Explore ? explore : none;
 
         public Vector2 Move { get; private set; }
         public float Look { get; private set; }
@@ -59,6 +73,7 @@ namespace AshAndSalt
             PullKey = false;
             pressed.Clear();
             held.Clear();
+            if (Mode == Layout.Hidden) { pointers.Clear(); return; }
 
             for (int i = 0; i < Input.touchCount; i++)
             {
@@ -122,6 +137,7 @@ namespace AshAndSalt
                 (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
             if (keys != Vector2.zero) Move = keys.normalized;
             Look += ((Input.GetKey(KeyCode.E) ? 1 : 0) - (Input.GetKey(KeyCode.Q) ? 1 : 0)) * 120 * Time.deltaTime;
+            Key(KeyCode.F, Button.Use);
             Key(KeyCode.J, Button.Attack);
             Key(KeyCode.Space, Button.Dodge);
             Key(KeyCode.K, Button.Salt);

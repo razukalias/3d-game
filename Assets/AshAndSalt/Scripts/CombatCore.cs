@@ -206,6 +206,8 @@ namespace AshAndSalt
             return true;
         }
 
+        public void Heal(float amount) => Health = Math.Min(Tuning.MaxHealth, Health + amount);
+
         public void Hurt(float amount) => Health = Math.Max(0, Health - amount);
         public void AddCorruption(float amount) => Corruption = Math.Min(100, Corruption + amount);
     }

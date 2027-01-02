@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/AshAndSalt/Scenes/Room14.unity
+    guid: 5608e1f90cb221b95169df9fbbc22fef
+  - enabled: 1
     path: Assets/AshAndSalt/Scenes/Greybox.unity
     guid: b25479d029d28caeb499b9391c98ed22
   m_configObjects:

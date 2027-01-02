@@ -16,6 +16,12 @@ namespace AshAndSalt
         public EnemyModel Model { get; } = new EnemyModel();
         public Vector3 Position => Active.position;
 
+        /// <summary>While bound, he neither moves nor attacks, and cannot be hurt.</summary>
+        public bool Bound;
+
+        public void Place(Vector3 at) => host.position = at;
+        public void Lay(Vector3 at, Quaternion turned) => host.SetPositionAndRotation(at, turned);
+
         /// <summary>1 when an attack warning starts, falling to 0 when the hit lands. 0 when there is no warning.</summary>
         public float Warning => warned ? Mathf.Clamp01(warning / (DemonActive ? SlashWarning : LungeWarning)) : 0;
 
@@ -32,8 +38,8 @@ namespace AshAndSalt
         public void Setup(PlayerController target)
         {
             player = target;
-            host = Greybox.Body("Host", transform, HostColour, out hostBody);
-            demon = Greybox.Body("Demon", transform, DemonColour, out demonBody);
+            host = World.Figure("Host", transform, HostColour, new Color(0.55f, 0.57f, 0.54f), new Color(0.12f, 0.12f, 0.13f), false, out hostBody);
+            demon = World.Figure("Demon", transform, DemonColour, DemonColour, DemonColour, true, out demonBody);
             demon.gameObject.SetActive(false);
         }
 
@@ -50,7 +56,7 @@ namespace AshAndSalt
             SyncState(); // the hit may just have changed who is active
             Vector3 dir = Position - from;
             dir.y = 0;
-            Active.position = Greybox.KeepInside(Position + dir.normalized * distance);
+            Active.position = World.KeepInside(Position + dir.normalized * distance);
             CancelAttack();
         }
 
@@ -63,6 +69,7 @@ namespace AshAndSalt
 
         void Update()
         {
+            if (Bound) return;
             float dt = Time.deltaTime;
             if (player.Model.Alive) Model.Tick(dt);
             SyncState();
@@ -83,29 +90,37 @@ namespace AshAndSalt
             CancelAttack();
 
             if (Model.State == EnemyState.Exposed)
-                Greybox.Say("EXPOSED! Use the chain.");
+                World.Say("EXPOSED! Use the chain.");
 
             if (Model.State == EnemyState.DemonOutside)
             {
                 Vector3 toPlayer = (player.transform.position - host.position).normalized;
-                demon.position = Greybox.KeepInside(host.position + toPlayer * (Model.HostAlive ? 1.5f : 0));
+                demon.position = World.KeepInside(host.position + toPlayer * (Model.HostAlive ? 1.5f : 0));
                 demon.gameObject.SetActive(true);
-                host.localScale = new Vector3(1, 0.45f, 1); // the host collapses
+                host.localRotation *= Quaternion.Euler(-80, 0, 0); // the host collapses
+                Sfx.Play("SFX-AUX-07_Shadow_Reversed_Breath");
                 stagger = 0.6f;
-                if (!Model.HostAlive) Greybox.Say("The host died. The demon is stronger now.");
+                if (!Model.HostAlive) World.Say("The host died. The demon is stronger now.");
             }
             else if (before == EnemyState.DemonOutside)
             {
                 demon.gameObject.SetActive(false);
                 if (Model.State == EnemyState.Possessed)
                 {
-                    host.localScale = Vector3.one;
-                    Greybox.Say("Too slow. It went back into the host.");
+                    StandUp();
+                    World.Say("Too slow. It went back into the host.");
                 }
-                else if (Model.HostAlive) host.localScale = Vector3.one;
+                else if (Model.HostAlive) StandUp();
             }
             else if (before == EnemyState.Exposed)
-                Greybox.Say("Too slow. The grip is back.");
+                World.Say("Too slow. The grip is back.");
+        }
+
+        void StandUp()
+        {
+            Vector3 f = host.forward;
+            f.y = 0;
+            host.rotation = f.sqrMagnitude > 0.01f ? Quaternion.LookRotation(f) : Quaternion.identity;
         }
 
         void Fight(float dt)
@@ -118,6 +133,7 @@ namespace AshAndSalt
             {
                 warning -= dt;
                 if (warning > 0) return;
+                Sfx.Play("SFX-COR-04_Guest_Lunge_Impact", 0.7f);
                 if (to.magnitude <= HitRange) player.TakeHit(DemonActive ? SlashDamage : LungeDamage);
                 CancelAttack();
                 return;
@@ -127,11 +143,12 @@ namespace AshAndSalt
             if (to.magnitude > AttackRange)
             {
                 float step = (DemonActive ? DemonSpeed : HostSpeed) * dt;
-                Active.position = Greybox.KeepInside(Position + to.normalized * step);
+                Active.position = World.KeepInside(Position + to.normalized * step);
             }
             else if (pause <= 0)
             {
                 warned = true;
+                Sfx.Play("SFX-COR-04_Guest_Lunge_Warning");
                 warning = DemonActive ? SlashWarning : LungeWarning;
             }
         }

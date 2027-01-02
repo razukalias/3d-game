@@ -8,10 +8,21 @@ namespace AshAndSalt
 
         const float RunSpeed = 4.5f, DodgeSpeed = 8;
         const float RunClipSpeed = 2.7f; // metres per second at which the run animation's feet do not slide
-        const float CameraAngle = 25, CameraFollowDelay = 1.2f;
+        const float CameraAngle = 25, CameraFollowDelay = 1.2f, FlameDelay = 0.22f;
 
         public PlayerModel Model { get; } = new PlayerModel();
         public bool FlameOn { get; private set; }
+
+        /// <summary>False while exploring: no weapons, and the camera does not follow the enemy.</summary>
+        public bool Combat = true;
+        /// <summary>True while a puzzle or a close-up is open.</summary>
+        public bool Locked;
+        public bool LightOn { get; private set; }
+        public Vector3 CameraOffset = new Vector3(1.1f, 2.7f, -4.6f);
+        public float CameraPitch = 17;
+        public System.Func<Vector3, Vector3> CameraLimit = p => p;
+        public float Yaw { get => yaw; set => yaw = value; }
+        public CharacterView View => view;
         public bool Hooked => act == Act.ChainHooked;
         public bool Invulnerable => act == Act.Dodge && actTime < Tuning.DodgeSafeTime;
 
@@ -22,6 +33,9 @@ namespace AshAndSalt
         CharacterView view;
         Transform chainHand;
         GameObject flame, chain;
+        Light lighter;
+        Vector3 offsetNow;
+        float pitchNow = 17, flameHeld;
         Act act;
         float actTime, yaw, comboTimer, hurtFlash, sinceLook = 99, chainShown;
         int combo;
@@ -33,25 +47,59 @@ namespace AshAndSalt
             enemy = target;
             cam = cameraTransform;
             body = GetComponentInChildren<Renderer>();
+            var standIn = GetComponentsInChildren<Renderer>();
 
-            view = CharacterView.Create("Mara", transform, Greybox.ShapeMaterial);
+            view = CharacterView.Create("Mara", transform, World.ShapeMaterial);
             if (view != null)
             {
-                body.gameObject.SetActive(false);
-                transform.GetChild(1).gameObject.SetActive(false); // the capsule's nose
+                foreach (Renderer r in standIn) r.enabled = false;
                 chainHand = view.Bone("HandR");
                 view.Loop("Idle");
             }
-            chain = Greybox.Shape(PrimitiveType.Cube, null, Vector3.zero, Vector3.one, new Color(0.55f, 0.5f, 0.4f));
+            chain = World.Shape(PrimitiveType.Cube, null, Vector3.zero, Vector3.one, new Color(0.55f, 0.5f, 0.4f));
             chain.name = "Chain";
             chain.SetActive(false);
             yaw = YawToEnemy();
 
-            flame = Greybox.Shape(PrimitiveType.Cube, transform, new Vector3(0, 1.2f, Tuning.FlameRange / 2 + 0.3f),
+            flame = World.Shape(PrimitiveType.Cube, transform, new Vector3(0, 1.2f, Tuning.FlameRange / 2 + 0.3f),
                 new Vector3(0.5f, 0.3f, Tuning.FlameRange), new Color(1, 0.55f, 0.1f));
             flame.SetActive(false);
 
-            enemy.Model.HostDied += () => Model.AddCorruption(Tuning.HostDeathCorruption);
+            lighter = new GameObject("Lighter").AddComponent<Light>();
+            lighter.transform.SetParent(transform, false);
+            lighter.transform.localPosition = new Vector3(0.1f, 1.45f, 0.65f);
+            lighter.type = LightType.Point;
+            lighter.color = new Color(1, 0.72f, 0.42f);
+            lighter.range = 4.5f;
+            lighter.enabled = false;
+
+            offsetNow = CameraOffset;
+            Listen();
+        }
+
+        public void SetEnemy(EnemyController target)
+        {
+            enemy = target;
+            Listen();
+        }
+
+        void Listen() => enemy.Model.HostDied += () => Model.AddCorruption(Tuning.HostDeathCorruption);
+
+        public void Revive(Vector3 at)
+        {
+            Model.Heal(Tuning.MaxHealth);
+            transform.position = at;
+            Begin(Act.Free);
+            if (view == null) return;
+            view.Release();
+            view.Loop("Idle");
+        }
+
+        public void SetLight(bool on)
+        {
+            LightOn = on;
+            lighter.enabled = on;
+            Sfx.Play("SFX-LOB-04_Lighter_Ignition", on ? 0.7f : 0.15f);
         }
 
         public void TakeHit(float damage)
@@ -59,6 +107,7 @@ namespace AshAndSalt
             if (Invulnerable || !Model.Alive) return;
             Model.Hurt(damage);
             hurtFlash = 0.2f;
+            Sfx.Play("SFX-COM-04_Furniture_Impact", 0.5f);
             if (Hooked) EndChain("The chain broke!");
             if (view == null) return;
             if (!Model.Alive) view.Once("Death", 1.2f, true);
@@ -68,7 +117,7 @@ namespace AshAndSalt
         void Update()
         {
             float dt = Time.deltaTime;
-            bool playing = Model.Alive && enemy.Model.State != EnemyState.Destroyed;
+            bool playing = Model.Alive && !Locked && (!Combat || enemy.Model.State != EnemyState.Destroyed);
 
             actTime += dt;
             comboTimer += dt;
@@ -81,6 +130,7 @@ namespace AshAndSalt
             }
 
             Model.Tick(dt, FlameOn);
+            if (LightOn) lighter.intensity = 2.2f + 0.5f * Mathf.PerlinNoise(Time.time * 7, 0);
             if (view != null)
                 view.Tint(hurtFlash > 0 ? new Color(1, 0.35f, 0.3f) : Invulnerable ? new Color(0.6f, 0.9f, 1) : Color.white);
             else
@@ -110,7 +160,7 @@ namespace AshAndSalt
             {
                 case Act.Free: FreeUpdate(dt); break;
                 case Act.Dodge:
-                    transform.position = Greybox.KeepInside(transform.position + dodgeDir * (DodgeSpeed * dt));
+                    transform.position = World.KeepInside(transform.position + dodgeDir * (DodgeSpeed * dt));
                     EndAfter(Tuning.DodgeTime);
                     break;
                 case Act.Knuckle: EndAfter(Tuning.KnuckleTime); break;
@@ -124,11 +174,16 @@ namespace AshAndSalt
         void FreeUpdate(float dt)
         {
             Vector3 move = MoveDirection();
-            transform.position = Greybox.KeepInside(transform.position + move * (RunSpeed * dt));
+            transform.position = World.KeepInside(transform.position + move * (RunSpeed * dt));
             bool moving = move.sqrMagnitude > 0.01f;
             if (moving) transform.forward = move.normalized;
 
-            bool flameOn = pad.Held(TouchPad.Button.Flame) && Model.BurnOil(dt);
+            // Tap for light, hold for a flame. While exploring it is only a light.
+            bool held = pad.Held(TouchPad.Button.Flame);
+            if (!Combat && pad.Pressed(TouchPad.Button.Flame)) SetLight(!LightOn);
+            if (Combat && !held && flameHeld > 0 && flameHeld < FlameDelay) SetLight(!LightOn);
+            flameHeld = held ? flameHeld + dt : 0;
+            bool flameOn = Combat && flameHeld >= FlameDelay && Model.BurnOil(dt);
             SetFlame(flameOn);
             if (flameOn)
             {
@@ -141,6 +196,7 @@ namespace AshAndSalt
                 else view.Loop(flameOn ? "Flame" : "Idle");
             }
 
+            if (!Combat) return;
             if (pad.Pressed(TouchPad.Button.Attack)) Knuckle();
             else if (pad.Pressed(TouchPad.Button.Salt)) Salt();
             else if (pad.Pressed(TouchPad.Button.Chain)) Chain();
@@ -154,6 +210,7 @@ namespace AshAndSalt
             if (view != null) view.Once("Punch" + (combo + 1), Tuning.KnuckleTime);
             if (Distance() > Tuning.KnuckleRange) return;
             FaceEnemy();
+            Sfx.Play("SFX-COM-01_Iron_Knuckle_Impact");
             if (enemy.Model.Knuckle(combo)) enemy.Stagger(Tuning.StaggerTime);
             enemy.Flash();
         }
@@ -161,6 +218,7 @@ namespace AshAndSalt
         void Salt()
         {
             if (!Model.SpendShell()) return;
+            Sfx.Play("SFX-COM-03_Salt_Shotgun");
             FaceEnemy();
             Begin(Act.Salt);
             if (view != null) view.Once("Shoot", Tuning.SaltTime);
@@ -173,20 +231,22 @@ namespace AshAndSalt
 
         void Chain()
         {
-            if (Distance() > Tuning.ChainRange) { Greybox.Say("Too far for the chain"); return; }
-            if (!Model.SpendStamina(Tuning.ChainCost)) { Greybox.Say("Not enough stamina"); return; }
+            if (Distance() > Tuning.ChainRange) { World.Say("Too far for the chain"); return; }
+            if (!Model.SpendStamina(Tuning.ChainCost)) { World.Say("Not enough stamina"); return; }
             FaceEnemy();
             chainShown = 0.35f;
+            Sfx.Play("SFX-COM-02_Chain_Cast");
             switch (enemy.Model.ThrowChain())
             {
                 case ChainResult.Hooked:
                     Begin(Act.ChainHooked);
+                    Sfx.Play("SFX-COM-02_Chain_Catch");
                     if (view != null)
                     {
                         view.Once("ChainThrow", 0.25f);
                         view.Loop("ChainHold");
                     }
-                    Greybox.Say("SWIPE AWAY FROM THE ENEMY!  (or press I again)");
+                    World.Say("SWIPE AWAY FROM THE ENEMY!" + (Application.isMobilePlatform ? "" : "  (or press I again)"));
                     break;
                 case ChainResult.Dragged:
                     enemy.DragTo(transform.position, Tuning.ChainDrag);
@@ -200,7 +260,7 @@ namespace AshAndSalt
                         view.Once("ChainThrow", 0.5f);
                         view.Loop("Idle");
                     }
-                    Greybox.Say("The grip is too strong. Break it first.");
+                    World.Say("The grip is too strong. Break it first.");
                     break;
             }
         }
@@ -218,8 +278,9 @@ namespace AshAndSalt
             {
                 Begin(Act.Free);
                 chainShown = 0.3f;
+                Sfx.Play("SFX-COM-02_Chain_Tension_Peak");
                 if (view != null) view.Once("ChainPull", 0.55f);
-                Greybox.Say("Demon out! Destroy it before it goes back.");
+                World.Say("Demon out! Destroy it before it goes back.");
             }
             else if (actTime > Tuning.ChainPullTime) EndChain("Too slow. Try the chain again.");
         }
@@ -228,20 +289,34 @@ namespace AshAndSalt
         {
             enemy.Model.BreakChain();
             Begin(Act.Free);
-            Greybox.Say(message);
+            World.Say(message);
         }
 
         void LateUpdate()
         {
             // The camera turns by itself to keep the enemy beside Mara, unless the player has just turned it.
-            if (sinceLook > CameraFollowDelay && Model.Alive && Distance() > 0.8f)
+            if (Combat && sinceLook > CameraFollowDelay && Model.Alive && Distance() > 0.8f)
                 yaw = Mathf.LerpAngle(yaw, YawToEnemy(), 1 - Mathf.Exp(-2.5f * Time.deltaTime));
 
             Quaternion turn = Quaternion.Euler(0, yaw, 0);
-            Vector3 target = transform.position + turn * new Vector3(1.1f, 2.7f, -4.6f);
-            cam.position = Vector3.Lerp(cam.position, target, 1 - Mathf.Exp(-12 * Time.deltaTime));
-            cam.rotation = Quaternion.Euler(17, yaw, 0);
+            float ease = 1 - Mathf.Exp(-4 * Time.deltaTime);
+            offsetNow = Vector3.Lerp(offsetNow, CameraOffset, ease);
+            pitchNow = Mathf.Lerp(pitchNow, CameraPitch, ease);
             DrawChain();
+            if (Locked) return; // a puzzle may be using the camera
+            Vector3 target = CameraLimit(transform.position + turn * offsetNow);
+            cam.position = CameraLimit(Vector3.Lerp(cam.position, target, 1 - Mathf.Exp(-12 * Time.deltaTime)));
+            cam.rotation = Quaternion.Euler(pitchNow, yaw, 0);
+        }
+
+        /// <summary>Puts the camera behind the player at once, after a close-up or a restart.</summary>
+        public void SnapCamera()
+        {
+            offsetNow = CameraOffset;
+            pitchNow = CameraPitch;
+            if (Combat) yaw = YawToEnemy();
+            cam.position = CameraLimit(transform.position + Quaternion.Euler(0, yaw, 0) * offsetNow);
+            cam.rotation = Quaternion.Euler(pitchNow, yaw, 0);
         }
 
         void OnDestroy()
