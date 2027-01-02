@@ -50,7 +50,7 @@ namespace AshAndSalt
             if (player != null) Destroy(player.gameObject);
             if (enemy != null) Destroy(enemy.gameObject);
 
-            Transform mara = World.Figure("Mara", null, Color.grey, Color.grey, Color.grey, false, out _);
+            Transform mara = World.Figure("Adrian", null, Color.grey, Color.grey, Color.grey, false, out _);
             mara.position = new Vector3(0, 0, -5);
             player = mara.gameObject.AddComponent<PlayerController>();
             enemy = new GameObject("Possessed guest").AddComponent<EnemyController>();
@@ -87,11 +87,11 @@ namespace AshAndSalt
         void OnGUI()
         {
             EnemyModel e = enemy.Model;
-            Hud.PlayerBars(player.Model, "Mara");
+            Hud.PlayerBars(player.Model, "Adrian");
             Hud.EnemyBars(e, "Host life");
-            if (enemy.Warning > 0) Hud.Warning(enemy.Position + Vector3.up * 2.1f, enemy.Warning);
+            if (enemy.Warning > 0) Hud.Warning(enemy.Overhead, enemy.Warning);
             Hud.Buttons(pad, e.State == EnemyState.Exposed);
-            Hud.Banner(!player.Model.Alive ? "MARA IS DEAD  -  tap to restart"
+            Hud.Banner(!player.Model.Alive ? "ADRIAN IS DEAD  -  tap to restart"
                 : e.HostSaved ? "HOST SAVED  -  tap to restart"
                 : e.State == EnemyState.Destroyed ? "DEMON DESTROYED, HOST LOST  -  tap to restart"
                 : World.Message);

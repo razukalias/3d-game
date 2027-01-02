@@ -4,6 +4,9 @@ namespace AshAndSalt
 {
     public class PlayerController : MonoBehaviour
     {
+        public const string Hero = "Adrian";
+        public const float HeroScale = 1.05f;
+
         enum Act { Free, Dodge, Knuckle, Salt, ChainBounce, ChainHooked }
 
         const float RunSpeed = 4.5f, DodgeSpeed = 8;
@@ -33,7 +36,7 @@ namespace AshAndSalt
         CharacterView view;
         Transform chainHand;
         GameObject flame, chain;
-        Light lighter;
+        Light lighter, fill;
         Vector3 offsetNow;
         float pitchNow = 17, flameHeld;
         Act act;
@@ -49,7 +52,7 @@ namespace AshAndSalt
             body = GetComponentInChildren<Renderer>();
             var standIn = GetComponentsInChildren<Renderer>();
 
-            view = CharacterView.Create("Mara", transform, World.ShapeMaterial);
+            view = CharacterView.Create(Hero, transform, World.ShapeMaterial, HeroScale);
             if (view != null)
             {
                 foreach (Renderer r in standIn) r.enabled = false;
@@ -72,6 +75,13 @@ namespace AshAndSalt
             lighter.color = new Color(1, 0.72f, 0.42f);
             lighter.range = 4.5f;
             lighter.enabled = false;
+
+            fill = new GameObject("Fill light").AddComponent<Light>();
+            fill.transform.SetParent(transform, false);
+            fill.type = LightType.Point;
+            fill.color = new Color(0.80f, 0.86f, 1);
+            fill.range = 4;
+            fill.intensity = 1.1f;
 
             offsetNow = CameraOffset;
             Listen();
@@ -294,7 +304,7 @@ namespace AshAndSalt
 
         void LateUpdate()
         {
-            // The camera turns by itself to keep the enemy beside Mara, unless the player has just turned it.
+            // The camera turns by itself to keep the enemy beside Adrian, unless the player has just turned it.
             if (Combat && sinceLook > CameraFollowDelay && Model.Alive && Distance() > 0.8f)
                 yaw = Mathf.LerpAngle(yaw, YawToEnemy(), 1 - Mathf.Exp(-2.5f * Time.deltaTime));
 
@@ -303,6 +313,7 @@ namespace AshAndSalt
             offsetNow = Vector3.Lerp(offsetNow, CameraOffset, ease);
             pitchNow = Mathf.Lerp(pitchNow, CameraPitch, ease);
             DrawChain();
+            fill.transform.position = transform.position + turn * new Vector3(1.0f, 2.3f, -1.5f);
             if (Locked) return; // a puzzle may be using the camera
             Vector3 target = CameraLimit(transform.position + turn * offsetNow);
             cam.position = CameraLimit(Vector3.Lerp(cam.position, target, 1 - Mathf.Exp(-12 * Time.deltaTime)));
@@ -336,7 +347,7 @@ namespace AshAndSalt
             chain.transform.localScale = new Vector3(0.035f, 0.035f, Vector3.Distance(from, to));
         }
 
-        /// <summary>A little to one side of the enemy, so Mara never stands in front of it.</summary>
+        /// <summary>A little to one side of the enemy, so Adrian never stands in front of it.</summary>
         float YawToEnemy()
         {
             Vector3 to = enemy.Position - transform.position;

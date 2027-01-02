@@ -28,7 +28,6 @@ namespace AshAndSalt
             });
 
         readonly Dictionary<string, GameObject> parts = new Dictionary<string, GameObject>();
-        readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
         readonly List<Transform> flames = new List<Transform>();
         readonly Dictionary<Transform, Vector3> flameSizes = new Dictionary<Transform, Vector3>();
 
@@ -37,7 +36,7 @@ namespace AshAndSalt
         Transform mirrorWorld, reflection, fireRoot;
         Transform[] realBones, mirrorBones;
         Transform realPlayer;
-        Light lamp, neon, bathLight;
+        Light lamp, neon, bathLight, bedLight;
         float waterDrain = -1;
 
         static Rect Area(float x0, float x1, float z0, float z1) => Rect.MinMaxRect(x0, z0, x1, z1);
@@ -57,7 +56,18 @@ namespace AshAndSalt
             return cam;
         }
 
-        public GameObject Part(string name) => parts[name];
+        /// <summary>The walls are only visible from inside. This also hides furniture that the camera is standing behind.</summary>
+        public void ClearView(Vector3 cam)
+        {
+            bool main = cam.x > -5;
+            parts["South"].SetActive(!main || cam.z > -2.75f);
+            parts["North"].SetActive(!main || cam.z < 2.95f);
+            bool east = cam.x < 3.9f;
+            parts["East"].SetActive(east);
+            parts["Radio"].SetActive(east);
+            parts["RadioKnob"].SetActive(east);
+            parts["RadioBack"].SetActive(east);
+        }
 
         public void Build(Material roomMaterial, Material glowMaterial)
         {
@@ -96,6 +106,7 @@ namespace AshAndSalt
             lamp = Lamp("Desk lamp", new Vector3(4.2f, 1.45f, -0.05f), new Color(1, 0.72f, 0.42f), 6, 2.2f);
             neon = Lamp("Neon sign", new Vector3(0.8f, 1.9f, 2.9f), new Color(1, 0.14f, 0.12f), 7, 2.6f);
             bathLight = Lamp("Bathroom light", new Vector3(-6.5f, 2.6f, -1.9f), new Color(0.72f, 1, 0.84f), 4.5f, 1.6f);
+            bedLight = Lamp("Bed light", new Vector3(-3.3f, 2.1f, 0.7f), new Color(1, 0.80f, 0.62f), 3.6f, 1.5f);
             BuildFire();
             SetFire(false);
         }
@@ -146,16 +157,32 @@ namespace AshAndSalt
                     var tri = new int[ni];
                     for (int i = 0; i < ni; i++) tri[i] = r.ReadInt32();
 
-                    var mesh = new Mesh { name = name, vertices = v, normals = n, uv = uv, triangles = tri };
-                    mesh.RecalculateBounds();
-                    meshes[name] = mesh;
-                    var g = new GameObject(name);
-                    g.transform.SetParent(transform, false);
-                    g.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    g.AddComponent<MeshRenderer>().sharedMaterial = isA ? atlasA : atlasB;
-                    parts[name] = g;
+                    if (name != "Props") { AddPart(name, v, n, uv, tri, isA); continue; }
+
+                    // The furniture is one model. Split off what can stand between the camera and the room.
+                    string[] groups = { "Props", "South", "North", "East" };
+                    var lists = new List<int>[groups.Length];
+                    for (int i = 0; i < lists.Length; i++) lists[i] = new List<int>();
+                    for (int i = 0; i < ni; i += 3)
+                    {
+                        Vector3 c = (v[tri[i]] + v[tri[i + 1]] + v[tri[i + 2]]) / 3;
+                        int k = c.x > 2.4f && c.z < -2.8f ? 1 : c.x > -1.2f && c.x < 2.9f && c.z > 2.9f && c.y > 0.3f ? 2 : c.x > 3.95f ? 3 : 0;
+                        for (int j = 0; j < 3; j++) lists[k].Add(tri[i + j]);
+                    }
+                    for (int i = 0; i < groups.Length; i++) AddPart(groups[i], v, n, uv, lists[i].ToArray(), isA);
                 }
             }
+        }
+
+        void AddPart(string name, Vector3[] v, Vector3[] n, Vector2[] uv, int[] triangles, bool isA)
+        {
+            var mesh = new Mesh { name = name, vertices = v, normals = n, uv = uv, triangles = triangles };
+            mesh.RecalculateBounds();
+            var g = new GameObject(name);
+            g.transform.SetParent(transform, false);
+            g.AddComponent<MeshFilter>().sharedMesh = mesh;
+            g.AddComponent<MeshRenderer>().sharedMaterial = isA ? atlasA : atlasB;
+            parts[name] = g;
         }
 
         // ---------- the mirror ----------
@@ -168,7 +195,7 @@ namespace AshAndSalt
             reflection = new GameObject("Reflection").transform;
             reflection.SetParent(mirrorWorld, false);
             realBones = mirrorBones = null;
-            CharacterView copy = view == null ? null : CharacterView.Create("Mara", reflection, World.ShapeMaterial);
+            CharacterView copy = view == null ? null : CharacterView.Create(PlayerController.Hero, reflection, World.ShapeMaterial, PlayerController.HeroScale);
             if (copy == null) return;
             copy.enabled = false;
             copy.GetComponentInChildren<Animation>().enabled = false;
@@ -264,7 +291,8 @@ namespace AshAndSalt
             lamp.color = burning ? new Color(1, 0.5f, 0.18f) : new Color(1, 0.72f, 0.42f);
             neon.color = burning ? new Color(1, 0.42f, 0.12f) : new Color(1, 0.14f, 0.12f);
             neon.transform.localPosition = burning ? new Vector3(-3.2f, 1.6f, 0) : new Vector3(0.8f, 1.9f, 2.9f);
-            RenderSettings.ambientLight = burning ? new Color(0.22f, 0.12f, 0.07f) : new Color(0.10f, 0.095f, 0.11f);
+            bedLight.enabled = !burning;
+            RenderSettings.ambientLight = burning ? new Color(0.34f, 0.22f, 0.15f) : new Color(0.26f, 0.24f, 0.27f);
         }
 
         void Update()

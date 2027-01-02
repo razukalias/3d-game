@@ -6,7 +6,7 @@ namespace AshAndSalt
     /// <summary>Every number you will want to change while playtesting.</summary>
     public static class Tuning
     {
-        // Mara
+        // Adrian
         public const float MaxHealth = 100, MaxStamina = 100, MaxOil = 100;
         public const int MaxShells = 6;
         public const float StaminaRegen = 25, StaminaRegenDelay = 1;
@@ -61,7 +61,7 @@ namespace AshAndSalt
                         Grip = Math.Min(Tuning.MaxGrip, Grip + Tuning.GripRegen * dt);
                     break;
                 case EnemyState.Exposed:
-                    if (Hooked) break; // the clock waits while Mara is pulling
+                    if (Hooked) break; // the clock waits while Adrian is pulling
                     TimeLeft -= dt;
                     if (TimeLeft <= 0) ReturnToHost();
                     break;

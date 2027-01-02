@@ -17,7 +17,7 @@ namespace AshAndSalt
         bool holding;
 
         /// <returns>Null if the model is missing, so the caller can keep its capsule.</returns>
-        public static CharacterView Create(string character, Transform parent, Material baseMaterial)
+        public static CharacterView Create(string character, Transform parent, Material baseMaterial, float scale = 1)
         {
             var prefab = Resources.Load<GameObject>("Characters/" + character);
             if (prefab == null) return null;
@@ -32,6 +32,7 @@ namespace AshAndSalt
             }
             var view = model.AddComponent<CharacterView>();
             view.Setup(animation, baseMaterial);
+            model.transform.localScale *= scale;
             return view;
         }
 

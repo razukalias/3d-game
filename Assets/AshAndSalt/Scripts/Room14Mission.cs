@@ -32,7 +32,7 @@ namespace AshAndSalt
 
         const float GlowAfter = 60, PipAfter = 120, IlieAfter = 180;
         const float ThrowEvery = 40, ThrowTell = 1.5f, ThrowFlight = 0.7f, ThrowDamage = 15, ThrowRadius = 0.95f;
-        static readonly Vector3 Entrance = new Vector3(-0.75f, 0, -2.6f), BedPlace = new Vector3(-3.1f, 0.68f, 1.72f);
+        static readonly Vector3 Entrance = new Vector3(-0.75f, 0, -2.6f), BedPlace = new Vector3(-2.95f, 0.76f, 1.72f);
         static readonly Vector3 RoomCamera = new Vector3(0.65f, 2.15f, -3.1f), BathCamera = new Vector3(0.45f, 1.95f, -1.75f);
 
         [Tooltip("Used for people and simple shapes.")]
@@ -116,10 +116,10 @@ namespace AshAndSalt
             viktor.Bound = true;
             viktor.Lay(BedPlace, Quaternion.LookRotation(Vector3.up, Vector3.left));
             chains = new GameObject("Chains");
-            Chain(new Vector3(-3.95f, 0.8f, 1.35f), new Vector3(-4.75f, 0.95f, 1.05f));
-            Chain(new Vector3(-3.95f, 0.8f, 2.05f), new Vector3(-4.75f, 0.95f, 2.4f));
-            Chain(new Vector3(-3.0f, 0.68f, 1.6f), new Vector3(-2.72f, 0.75f, 1.05f));
-            Chain(new Vector3(-3.0f, 0.68f, 1.84f), new Vector3(-2.72f, 0.75f, 2.4f));
+            Chain(new Vector3(-4.55f, 0.74f, 1.26f), new Vector3(-4.83f, 1.05f, 1.00f));
+            Chain(new Vector3(-4.55f, 0.74f, 2.18f), new Vector3(-4.83f, 1.05f, 2.44f));
+            Chain(new Vector3(-3.04f, 0.74f, 1.55f), new Vector3(-2.68f, 0.85f, 1.00f));
+            Chain(new Vector3(-3.04f, 0.74f, 1.89f), new Vector3(-2.68f, 0.85f, 2.44f));
 
             mirror = new MirrorLook();
             tiles = new TileWall(room);
@@ -250,24 +250,7 @@ namespace AshAndSalt
             FaceCamera(spotGlow);
         }
 
-        /// <summary>When the camera is outside the walls, cut away the furniture that stands between it and the room.</summary>
-        void LateUpdate()
-        {
-            float near = 0.08f;
-            if (!player.Locked)
-            {
-                Vector3 at = cam.transform.position, f = cam.transform.forward;
-                bool bath = Room14View.InBathroom(player.transform.position);
-                float south = bath ? -3.3f : -2.8f, north = 3.1f, west = bath ? -7.9f : -4.7f, east = 4.7f;
-                if (at.z < south && f.z > 0.2f) near = Mathf.Max(near, (south - at.z) * f.z);
-                if (at.z > north && f.z < -0.2f) near = Mathf.Max(near, (north - at.z) * f.z);
-                if (at.x < west && f.x > 0.2f) near = Mathf.Max(near, (west - at.x) * f.x);
-                if (at.x > east && f.x < -0.2f) near = Mathf.Max(near, (east - at.x) * f.x);
-                float toPlayer = Vector3.Dot(player.transform.position + Vector3.up - at, f);
-                near = Mathf.Clamp(near, 0.08f, Mathf.Max(0.08f, toPlayer - 0.6f));
-            }
-            cam.nearClipPlane = near;
-        }
+        void LateUpdate() => room.ClearView(cam.transform.position);
 
         void FaceCamera(Transform t) => t.rotation = Quaternion.LookRotation(t.position - cam.transform.position);
 
@@ -631,7 +614,7 @@ namespace AshAndSalt
                 if (stage == Stage.Fight)
                 {
                     Hud.EnemyBars(viktor.Model, "Viktor");
-                    if (viktor.Warning > 0) Hud.Warning(viktor.Position + Vector3.up * 2.05f, viktor.Warning);
+                    if (viktor.Warning > 0) Hud.Warning(viktor.Overhead, viktor.Warning);
                 }
                 else
                 {
