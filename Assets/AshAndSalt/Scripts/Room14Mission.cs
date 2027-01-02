@@ -74,6 +74,7 @@ namespace AshAndSalt
         {
             World.ShapeMaterial = shapeMaterial;
             World.Bounds = Room14View.Plan.Clamp;
+            World.Say("", 0); // Unity may keep the last message from an earlier round
             Application.targetFrameRate = 60;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
 
