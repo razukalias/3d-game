@@ -7,6 +7,7 @@ namespace AshAndSalt
     /// Mission 1. Put this on one empty GameObject and press Play. It builds Room 14 and runs the mission:
     /// find three pieces of the bowl, put them together, then fight for Viktor in the burning room.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public class Room14Mission : MonoBehaviour
     {
         enum Stage { Intro, Search, Turning, Fight, Sealing, Ending, Over }
@@ -249,13 +250,36 @@ namespace AshAndSalt
             FaceCamera(spotGlow);
         }
 
+        /// <summary>When the camera is outside the walls, cut away the furniture that stands between it and the room.</summary>
+        void LateUpdate()
+        {
+            float near = 0.08f;
+            if (!player.Locked)
+            {
+                Vector3 at = cam.transform.position, f = cam.transform.forward;
+                bool bath = Room14View.InBathroom(player.transform.position);
+                float south = bath ? -3.3f : -2.8f, north = 3.1f, west = bath ? -7.9f : -4.7f, east = 4.7f;
+                if (at.z < south && f.z > 0.2f) near = Mathf.Max(near, (south - at.z) * f.z);
+                if (at.z > north && f.z < -0.2f) near = Mathf.Max(near, (north - at.z) * f.z);
+                if (at.x < west && f.x > 0.2f) near = Mathf.Max(near, (west - at.x) * f.x);
+                if (at.x > east && f.x < -0.2f) near = Mathf.Max(near, (east - at.x) * f.x);
+                float toPlayer = Vector3.Dot(player.transform.position + Vector3.up - at, f);
+                near = Mathf.Clamp(near, 0.08f, Mathf.Max(0.08f, toPlayer - 0.6f));
+            }
+            cam.nearClipPlane = near;
+        }
+
         void FaceCamera(Transform t) => t.rotation = Quaternion.LookRotation(t.position - cam.transform.position);
 
         void Intro()
         {
             if (At(0, 0))
             {
+                // He has just come in, and turns to look at the door behind him.
                 player.Locked = true;
+                player.transform.SetPositionAndRotation(new Vector3(-0.75f, 0, -1.7f), Quaternion.Euler(0, 180, 0));
+                cam.transform.position = new Vector3(0.35f, 1.75f, 1.2f);
+                cam.transform.rotation = Quaternion.LookRotation(new Vector3(-0.75f, 1.15f, -3.5f) - cam.transform.position);
                 fade = 1;
                 fadeTarget = 0;
             }
@@ -267,6 +291,8 @@ namespace AshAndSalt
             if (At(2, 4)) Sfx.Say("Adrian", "Right. That’s new.", "REC-011_Adrian");
             if (At(3, 7.5f))
             {
+                player.transform.rotation = Quaternion.identity;
+                player.SnapCamera();
                 player.Locked = false;
                 pad.Mode = TouchPad.Layout.Explore;
                 Sfx.Music("MUS-PUZ-01_Puzzle_Tension", 0.28f);
