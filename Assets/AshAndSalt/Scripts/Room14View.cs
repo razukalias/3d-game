@@ -302,7 +302,7 @@ namespace AshAndSalt
             m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha); // darken instead of glow
             m.renderQueue = 2990;
             t.rotation = Quaternion.Euler(90, 24, 0);
-            t.localScale = new Vector3(size * 1.7f, size * 3.0f, 1);
+            t.localScale = new Vector3(size * 1.9f, size * 3.6f, 1);
             t.gameObject.AddComponent<FloorShadow>().Owner = owner;
         }
 
