@@ -11,9 +11,22 @@ namespace AshAndSalt
         public static bool Held { get; private set; }
         public static bool Up { get; private set; }
 
+        /// <summary>The self-test puts its own finger here.</summary>
+        public static Vector2? Pretend;
+        static bool pretended;
+
         public static void Read()
         {
             Vector2 p;
+            if (Pretend != null || pretended)
+            {
+                Down = Pretend != null && !pretended;
+                Up = Pretend == null;
+                Held = Pretend != null;
+                if (Pretend is Vector2 at) Position = at;
+                pretended = Pretend != null;
+                return;
+            }
             if (Input.touchCount > 0)
             {
                 Touch t = Input.GetTouch(0);
@@ -145,7 +158,7 @@ namespace AshAndSalt
         int held = -1;
         float last, right;
 
-        static Vector2 Centre(int i) => new Vector2(W * (i == 0 ? 0.33f : 0.67f), H * 0.5f);
+        public static Vector2 Centre(int i) => new Vector2(W * (i == 0 ? 0.33f : 0.67f), H * 0.5f);
         static float Size => H * 0.46f;
         int Value(int i) => Mathf.RoundToInt(angle[i] / (i == 0 ? HourStep : MinuteStep));
 
@@ -203,7 +216,7 @@ namespace AshAndSalt
         float tuned = 90.5f, turn, last, hold;
         bool held;
 
-        static Vector2 Centre => new Vector2(W * 0.5f, H * 0.66f);
+        public static Vector2 Centre => new Vector2(W * 0.5f, H * 0.66f);
         static float Size => H * 0.42f;
         float Closeness => Mathf.Clamp01(1 - Mathf.Abs(tuned - Station) / 3);
 
@@ -265,9 +278,9 @@ namespace AshAndSalt
         bool held;
         float last, flash, done;
 
-        static Vector2 Centre => new Vector2(W * 0.56f, H * 0.56f);
+        public static Vector2 Centre => new Vector2(W * 0.56f, H * 0.56f);
         static float Size => H * 0.78f;
-        static Vector2 Shelf(int slot) => new Vector2(W * 0.14f, H * (0.34f + 0.235f * slot));
+        public static Vector2 Shelf(int slot) => new Vector2(W * 0.14f, H * (0.34f + 0.235f * slot));
 
         protected override void Play(float dt)
         {

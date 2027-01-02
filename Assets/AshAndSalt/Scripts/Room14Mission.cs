@@ -8,7 +8,7 @@ namespace AshAndSalt
     /// find three pieces of the bowl, put them together, then fight for Viktor in the burning room.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public class Room14Mission : MonoBehaviour
+    public partial class Room14Mission : MonoBehaviour
     {
         enum Stage { Intro, Search, Turning, Fight, Sealing, Ending, Over }
 
@@ -31,7 +31,7 @@ namespace AshAndSalt
         }
 
         const float GlowAfter = 60, PipAfter = 120, IlieAfter = 180;
-        const float ThrowEvery = 40, ThrowTell = 1.5f, ThrowFlight = 0.7f, ThrowDamage = 15, ThrowRadius = 0.95f;
+        const float ThrowEvery = 40, ThrowTell = 1.5f;
         static readonly Vector3 Entrance = new Vector3(-0.75f, 0, -2.6f), BedPlace = new Vector3(-2.95f, 0.76f, 1.72f);
         static readonly Vector3 RoomCamera = new Vector3(0.65f, 2.15f, -3.1f), BathCamera = new Vector3(0.45f, 1.95f, -1.75f);
 
@@ -61,12 +61,14 @@ namespace AshAndSalt
         Spot[] spots;
         Spot near;
         Hint[] hints;
-        Transform hintGlow, spotGlow, landing, thrown;
+        Transform hintGlow, spotGlow;
+        BossScene boss;
+        BossPart part;
+        int partNumber;
         GameObject chains;
 
-        float throwTimer = 25, throwTime = -1;
-        Vector3 throwTarget;
-        bool mirrorSeen, heardViktor, saidStay, saidHelp, saidGotYou, saidRite, saidSalt, usedWeapons;
+        float throwTimer = 25;
+        bool mirrorSeen, heardViktor;
 
         // ---------- building ----------
 
@@ -76,6 +78,7 @@ namespace AshAndSalt
             World.Bounds = Room14View.Plan.Clamp;
             World.Say("", 0); // Unity may keep the last message from an earlier round
             Application.targetFrameRate = 60;
+            if (Application.isEditor) Application.runInBackground = true; // so it can be tested while Unity is not in front
             Screen.orientation = ScreenOrientation.LandscapeLeft;
 
             foreach (Light l in FindObjectsByType<Light>()) l.enabled = false; // the template's sun
@@ -135,12 +138,8 @@ namespace AshAndSalt
             hintGlow.gameObject.SetActive(false);
             spotGlow = room.Glow(Vector3.zero);
             spotGlow.localScale = Vector3.one * 0.16f;
-            landing = room.Glow(Vector3.zero, null, new Color(1.6f, 0.1f, 0.05f, 1));
-            landing.localRotation = Quaternion.Euler(90, 0, 0);
-            landing.localScale = Vector3.one * ThrowRadius * 2.6f;
-            landing.gameObject.SetActive(false);
-            thrown = World.Shape(PrimitiveType.Cube, null, Vector3.zero, new Vector3(0.42f, 0.34f, 0.3f), new Color(0.22f, 0.13f, 0.08f)).transform;
-            thrown.gameObject.SetActive(false);
+            boss = new BossScene { Room = room, Player = player, Pad = pad, Camera = cam, Viktor = viktor, Thrower = new Thrower(room, player) };
+            room.Shadow(player.transform, 0.55f);
 
             Sfx.Ambience("SFX-AMB-04_Room14_Normal", 0.7f);
             Enter(Stage.Intro);
@@ -415,49 +414,23 @@ namespace AshAndSalt
 
         void ViktorThrows(float dt)
         {
-            if (throwTime < 0)
+            if (boss.Thrower.Active)
             {
-                if (Room14View.InBathroom(player.transform.position)) return;
-                throwTimer -= dt;
-                Sfx.Heartbeat(throwTimer < 5 ? 0.9f : 0);
-                if (throwTimer > 0) return;
-                throwTime = 0;
-                Sfx.Play("SFX-AUX-09_Furniture_Brace_Throw_Telegraph");
-                Sfx.Play("SFX-AUX-04_Viktor_Chain_Move");
-                landing.gameObject.SetActive(true);
-                thrown.gameObject.SetActive(true);
+                if (boss.Thrower.Update(dt)) CancelThrow();
+                return;
             }
-
-            throwTime += dt;
-            Vector3 from = new Vector3(-3.6f, 1.9f, 1.7f);
-            if (throwTime < ThrowTell)
-            {
-                // It rises from behind the bed, and the mark follows you until the last half second.
-                if (throwTime < ThrowTell - 0.5f) throwTarget = player.transform.position;
-                thrown.position = Vector3.Lerp(new Vector3(-3.6f, 0.2f, 2.9f), from, throwTime / ThrowTell);
-            }
-            else
-            {
-                float t = (throwTime - ThrowTell) / ThrowFlight;
-                thrown.position = Vector3.Lerp(from, throwTarget + Vector3.up * 0.3f, t) + Vector3.up * Mathf.Sin(t * Mathf.PI) * 0.5f;
-                if (t >= 1)
-                {
-                    Sfx.Play("SFX-COM-04_Furniture_Impact");
-                    if (Vector3.Distance(player.transform.position, throwTarget) < ThrowRadius) player.TakeHit(ThrowDamage);
-                    CancelThrow();
-                    return;
-                }
-            }
-            thrown.Rotate(190 * dt, 260 * dt, 0);
-            landing.position = throwTarget + Vector3.up * 0.03f;
+            if (Room14View.InBathroom(player.transform.position)) return;
+            throwTimer -= dt;
+            Sfx.Heartbeat(throwTimer < 5 ? 0.9f : 0);
+            if (throwTimer > 0) return;
+            throwTimer = ThrowEvery;
+            Sfx.Play("SFX-AUX-04_Viktor_Chain_Move");
+            boss.Thrower.Throw(new Vector3(-3.6f, 0.2f, 2.9f), new Vector3(-3.6f, 1.9f, 1.7f), ThrowTell);
         }
 
         void CancelThrow()
         {
-            if (throwTime >= 0) throwTimer = ThrowEvery;
-            throwTime = -1;
-            landing.gameObject.SetActive(false);
-            thrown.gameObject.SetActive(false);
+            boss.Thrower.Cancel();
             Sfx.Heartbeat(0);
         }
 
@@ -486,58 +459,43 @@ namespace AshAndSalt
             }
             if (At(2, 2.3f)) Sfx.Play("REC-029_Demon_Layer2", 0.8f);
             if (At(3, 4)) Sfx.Say("Viktor", "Don’t let it—", "REC-030_Viktor");
-            if (At(4, 5.6f)) BeginFight();
+            if (At(4, 5.6f))
+            {
+                chains.SetActive(false);
+                CancelThrow();
+                StartPart(0);
+            }
         }
 
-        void BeginFight()
+        /// <summary>0 the crawl, 1 the mirrors, 2 the king, 3 drawing the name.</summary>
+        public void StartPart(int number)
         {
-            if (viktor != null) Destroy(viktor.gameObject);
-            chains.SetActive(false);
-            CancelThrow();
-            viktor = new GameObject("Viktor").AddComponent<EnemyController>();
-            viktor.Setup(player);
-            viktor.Place(new Vector3(-1.2f, 0, 1.6f));
-            player.SetEnemy(viktor);
-            player.Combat = true;
+            part?.End();
+            partNumber = number;
             player.Revive(new Vector3(0.8f, 0, -2.2f));
-            player.CameraOffset = new Vector3(0.95f, 2.3f, -3.5f);
             player.Locked = false;
+            part = number == 0 ? new CrawlPart(boss) : number == 1 ? new MirrorPart(boss) : number == 2 ? (BossPart)new KingPart(boss) : new NamePart(boss);
+            part.Begin();
             player.SnapCamera();
-            pad.Mode = TouchPad.Layout.Fight;
-            usedWeapons = false;
-            Sfx.Music("MUS-BOSS-01_War_Drums", 0.5f);
+            viktor = boss.Viktor;
+            deadTime = 0;
             Enter(Stage.Fight);
         }
 
         void Fight()
         {
-            EnemyModel e = viktor.Model;
-            if (!player.Model.Alive) { Dead(null); return; }
-            if (e.State == EnemyState.Destroyed)
-            {
-                if (e.HostAlive) { Enter(Stage.Sealing); return; }
-                Dead(null);
-                return;
-            }
-            deadTime = 0;
-
-            usedWeapons |= pad.Pressed(TouchPad.Button.Salt) || pad.Pressed(TouchPad.Button.Chain);
-            if (Once(ref saidStay, stageTime > 1.5f)) Sfx.Say("Adrian", "Viktor! Stay with me!", "REC-024_Adrian");
-            if (Once(ref saidSalt, stageTime > 25 && !usedWeapons))
-                Sfx.Say("Father Ilie", "Salt—knock it down! Use the chain when the shadow shows!", "REC-025_Father_Ilie");
-            if (Once(ref saidHelp, e.Grip < 65)) Sfx.Say("Viktor", "Help me…", "REC-023_Viktor");
-            if (Once(ref saidGotYou, player.Hooked)) Sfx.Say("Adrian", "I’ve got you.", "REC-031_Adrian");
-            if (Once(ref saidRite, e.State == EnemyState.DemonOutside))
-            {
-                Sfx.Play("SFX-BOSS-04_Ashmedai_Emerges", 0.8f);
-                Sfx.Say("Adrian", "Exorcizo te, immunde spiritus!"); // the Latin is not recorded yet
-            }
-        }
-
-        static bool Once(ref bool done, bool when)
-        {
-            if (done || !when) return false;
-            return done = true;
+            if (!player.Model.Alive || part.Failed != null) { Dead(null); return; }
+            part.Update(Time.deltaTime);
+            if (!part.Done) return;
+            if (partNumber < 3) { StartPart(partNumber + 1); return; }
+            part.End();
+            part = null;
+            // Viktor is free, and kneels where he was.
+            viktor.gameObject.SetActive(true);
+            viktor.Bound = true;
+            viktor.Lay(new Vector3(0.6f, 0, 1.5f), Quaternion.Euler(0, 180, 0));
+            viktor.BoundClip = "Saved";
+            Enter(Stage.Sealing);
         }
 
         void Dead(string afterwards)
@@ -547,7 +505,7 @@ namespace AshAndSalt
             deadTime += Time.deltaTime;
             if (deadTime < 1.2f || !Finger.Down && !Input.GetKeyDown(KeyCode.Return)) return;
             deadTime = 0;
-            if (stage == Stage.Fight) { BeginFight(); return; }
+            if (stage == Stage.Fight) { StartPart(partNumber); return; }
             throwTimer = ThrowEvery;
             player.Revive(Entrance);
             player.SnapCamera();
@@ -614,18 +572,17 @@ namespace AshAndSalt
                 Hud.PlayerBars(player.Model, "Adrian");
                 if (stage == Stage.Fight)
                 {
-                    Hud.EnemyBars(viktor.Model, "Viktor");
-                    if (viktor.Warning > 0) Hud.Warning(viktor.Overhead, viktor.Warning);
+                    part.Gui();
                 }
                 else
                 {
                     Hud.Goal(pieces < 3 ? "Find the demon’s name" : "Put the bowl together on the table", $"Bowl pieces  {pieces} / 3");
-                    if (throwTime >= 0) Hud.Warning(thrown.position + Vector3.up * 0.3f, 1 - throwTime / (ThrowTell + ThrowFlight));
+                    boss.Thrower.Gui();
                 }
-                bool chainReady = stage == Stage.Fight && viktor.Model.State == EnemyState.Exposed;
+                bool chainReady = stage == Stage.Fight && (partNumber == 0 && viktor.Model.State == EnemyState.Exposed || partNumber == 1 || part is KingPart king && king.ChainReady);
                 Hud.Buttons(pad, chainReady, near?.Label);
                 Hud.Banner(!player.Model.Alive ? "ADRIAN IS DEAD  -  tap to try again"
-                    : stage == Stage.Fight && viktor.Model.State == EnemyState.Destroyed && !viktor.Model.HostAlive ? "VIKTOR IS DEAD  -  tap to try again"
+                    : stage == Stage.Fight && part.Failed != null ? part.Failed + "  -  tap to try again"
                     : World.Message);
             }
             else if (stage == Stage.Turning) Hud.Banner(World.Message);

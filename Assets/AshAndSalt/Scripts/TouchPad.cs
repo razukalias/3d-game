@@ -42,12 +42,19 @@ namespace AshAndSalt
             new PadButton { Id = Button.Flame, Label = "LIGHT", Key = "L", Offset = new Vector2(2.2f, 1.9f) },
         };
 
+        static readonly PadButton[] chainOnly =
+        {
+            new PadButton { Id = Button.Chain, Label = "CHAIN", Key = "I", Offset = new Vector2(1.0f, 0.9f) },
+            new PadButton { Id = Button.Dodge, Label = "DODGE", Key = "Space", Offset = new Vector2(2.2f, 0.7f) },
+            new PadButton { Id = Button.Flame, Label = "LIGHT", Key = "L", Offset = new Vector2(2.2f, 1.9f) },
+        };
+
         static readonly PadButton[] none = { };
 
-        public enum Layout { Fight, Explore, Hidden }
+        public enum Layout { Fight, Explore, ChainOnly, Hidden }
         public Layout Mode = Layout.Fight;
 
-        public PadButton[] Buttons => Mode == Layout.Fight ? fight : Mode == Layout.Explore ? explore : none;
+        public PadButton[] Buttons => Mode == Layout.Fight ? fight : Mode == Layout.Explore ? explore : Mode == Layout.ChainOnly ? chainOnly : none;
 
         public Vector2 Move { get; private set; }
         public float Look { get; private set; }
@@ -62,6 +69,10 @@ namespace AshAndSalt
         public bool Pressed(Button b) => pressed.Contains(b);
         public bool Held(Button b) => held.Contains(b);
         public Vector2 Centre(PadButton b) => new Vector2(Screen.width - b.Offset.x * Unit, b.Offset.y * Unit);
+
+        /// <summary>The self-test presses buttons and walks through these.</summary>
+        public static Button? PretendPress;
+        public static Vector2 PretendMove;
 
         void Awake() => Input.simulateMouseWithTouches = false;
 
@@ -87,6 +98,8 @@ namespace AshAndSalt
                     Track(-1, Input.mousePosition, Input.GetMouseButtonDown(0), Input.GetMouseButtonUp(0));
             }
             ReadKeyboard();
+            if (PretendMove != Vector2.zero) Move = PretendMove;
+            if (PretendPress is Button b) { pressed.Add(b); held.Add(b); PullKey |= b == Button.Chain; PretendPress = null; }
         }
 
         void Track(int id, Vector2 pos, bool began, bool ended)

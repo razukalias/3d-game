@@ -86,6 +86,9 @@ namespace AshAndSalt
             return false;
         }
 
+        /// <summary>A heavy fall loosens the grip at once.</summary>
+        public void Shock(float amount) { if (State == EnemyState.Possessed) HitGrip(amount); }
+
         public void Salt(float distance)
         {
             if (State == EnemyState.Possessed)

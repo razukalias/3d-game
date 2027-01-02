@@ -24,6 +24,10 @@ namespace AshAndSalt
         public Vector3 CameraOffset = new Vector3(1.1f, 2.7f, -4.6f);
         public float CameraPitch = 17;
         public System.Func<Vector3, Vector3> CameraLimit = p => p;
+        /// <summary>Something the camera should keep turning towards, besides an enemy.</summary>
+        public Transform Focus;
+        /// <summary>Tilts the picture, in degrees.</summary>
+        public float CameraRoll;
         public float Yaw { get => yaw; set => yaw = value; }
         public CharacterView View => view;
         public bool Hooked => act == Act.ChainHooked;
@@ -43,6 +47,9 @@ namespace AshAndSalt
         float actTime, yaw, comboTimer, hurtFlash, sinceLook = 99, chainShown;
         int combo;
         Vector3 dodgeDir;
+        Vector3? chainTo;
+        string lockedClip = "Idle";
+        float roll;
 
         public void Setup(TouchPad touchPad, EnemyController target, Transform cameraTransform)
         {
@@ -95,6 +102,41 @@ namespace AshAndSalt
 
         void Listen() => enemy.Model.HostDied += () => Model.AddCorruption(Tuning.HostDeathCorruption);
 
+        public void Teleport(Vector3 at, float turnedTo)
+        {
+            transform.SetPositionAndRotation(at, Quaternion.Euler(0, turnedTo, 0));
+            Begin(Act.Free);
+            yaw = turnedTo;
+            SnapCamera();
+        }
+
+        /// <summary>Throws the chain at a place, without the rules of the normal fight.</summary>
+        public void ThrowChain(Vector3 to, float seconds)
+        {
+            chainTo = to;
+            chainShown = seconds;
+            Vector3 f = to - transform.position;
+            f.y = 0;
+            if (f.sqrMagnitude > 0.01f) transform.forward = f.normalized;
+            Sfx.Play("SFX-COM-02_Chain_Cast");
+            if (view != null) view.Once("ChainThrow", 0.35f);
+        }
+
+        /// <summary>Call every frame to keep the chain tight while locked.</summary>
+        public void HoldChain(Vector3 to)
+        {
+            chainTo = to;
+            chainShown = 0.2f;
+            lockedClip = "ChainHold";
+        }
+
+        public void ReleaseChain()
+        {
+            chainTo = null;
+            chainShown = 0;
+            lockedClip = "Idle";
+        }
+
         public void Revive(Vector3 at)
         {
             Model.Heal(Tuning.MaxHealth);
@@ -136,7 +178,7 @@ namespace AshAndSalt
             else
             {
                 SetFlame(false);
-                if (view != null) view.Loop("Idle");
+                if (view != null) view.Loop(lockedClip);
             }
 
             Model.Tick(dt, FlameOn);
@@ -305,7 +347,7 @@ namespace AshAndSalt
         void LateUpdate()
         {
             // The camera turns by itself to keep the enemy beside Adrian, unless the player has just turned it.
-            if (Combat && sinceLook > CameraFollowDelay && Model.Alive && Distance() > 0.8f)
+            if ((Combat || Focus != null) && sinceLook > CameraFollowDelay && Model.Alive && (Focus != null || Distance() > 0.8f))
                 yaw = Mathf.LerpAngle(yaw, YawToEnemy(), 1 - Mathf.Exp(-2.5f * Time.deltaTime));
 
             Quaternion turn = Quaternion.Euler(0, yaw, 0);
@@ -317,7 +359,8 @@ namespace AshAndSalt
             if (Locked) return; // a puzzle may be using the camera
             Vector3 target = CameraLimit(transform.position + turn * offsetNow);
             cam.position = CameraLimit(Vector3.Lerp(cam.position, target, 1 - Mathf.Exp(-12 * Time.deltaTime)));
-            cam.rotation = Quaternion.Euler(pitchNow, yaw, 0);
+            roll = Mathf.Lerp(roll, CameraRoll, ease);
+            cam.rotation = Quaternion.Euler(pitchNow, yaw, roll);
         }
 
         /// <summary>Puts the camera behind the player at once, after a close-up or a restart.</summary>
@@ -325,7 +368,7 @@ namespace AshAndSalt
         {
             offsetNow = CameraOffset;
             pitchNow = CameraPitch;
-            if (Combat) yaw = YawToEnemy();
+            if (Combat || Focus != null) yaw = YawToEnemy();
             cam.position = CameraLimit(transform.position + Quaternion.Euler(0, yaw, 0) * offsetNow);
             cam.rotation = Quaternion.Euler(pitchNow, yaw, 0);
         }
@@ -338,10 +381,11 @@ namespace AshAndSalt
         void DrawChain()
         {
             bool visible = Hooked || chainShown > 0;
+            if (!visible) chainTo = null;
             chain.SetActive(visible);
             if (!visible) return;
             Vector3 from = chainHand != null ? chainHand.position : transform.position + Vector3.up * 1.2f;
-            Vector3 to = enemy.Position + Vector3.up * 1.2f;
+            Vector3 to = chainTo is Vector3 aimed ? aimed + (aimed.y < 0.5f ? Vector3.up * 1.2f : Vector3.zero) : enemy.Position + Vector3.up * 1.2f;
             chain.transform.position = (from + to) / 2;
             if (to != from) chain.transform.rotation = Quaternion.LookRotation(to - from);
             chain.transform.localScale = new Vector3(0.035f, 0.035f, Vector3.Distance(from, to));
@@ -350,7 +394,7 @@ namespace AshAndSalt
         /// <summary>A little to one side of the enemy, so Adrian never stands in front of it.</summary>
         float YawToEnemy()
         {
-            Vector3 to = enemy.Position - transform.position;
+            Vector3 to = (Focus != null ? Focus.position : enemy.Position) - transform.position;
             return Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - CameraAngle;
         }
 

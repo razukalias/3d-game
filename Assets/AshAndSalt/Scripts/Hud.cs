@@ -34,6 +34,34 @@ namespace AshAndSalt
             GUI.matrix = old;
         }
 
+        public static void Stroke(Vector2 a, Vector2 b, float width, Color colour)
+        {
+            float length = (b - a).magnitude;
+            if (length < 0.01f) return;
+            Matrix4x4 old = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg, a);
+            Fill(new Rect(a.x - width * 0.3f, a.y - width / 2, length + width * 0.6f, width), colour);
+            GUI.matrix = old;
+        }
+
+        static Texture2D dot;
+
+        public static void Dot(Vector2 centre, float size, Color colour)
+        {
+            if (dot == null)
+            {
+                dot = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+                for (int y = 0; y < 64; y++)
+                    for (int x = 0; x < 64; x++)
+                        dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(31 - new Vector2(x - 31.5f, y - 31.5f).magnitude)));
+                dot.Apply();
+            }
+            Color old = GUI.color;
+            GUI.color = colour;
+            GUI.DrawTexture(new Rect(centre.x - size / 2, centre.y - size / 2, size, size), dot);
+            GUI.color = old;
+        }
+
         public static void Bar(float x, float y, float w, float h, float value, Color colour, string label)
         {
             Fill(new Rect(x, y, w, h), new Color(0, 0, 0, 0.6f));

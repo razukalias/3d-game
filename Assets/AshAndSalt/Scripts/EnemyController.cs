@@ -18,8 +18,15 @@ namespace AshAndSalt
         public EnemyModel Model { get; } = new EnemyModel();
         public Vector3 Position => Active.position;
 
+        /// <summary>While scripted, the boss fight moves him. He can still be hurt.</summary>
+        public bool Scripted;
+        public event System.Action Salted;
+        public Transform Host => host;
+        public void Animate(string clip, float speed) { if (hostView != null) hostView.Loop(clip, speed); }
+
         /// <summary>While bound, he neither moves nor attacks, and cannot be hurt.</summary>
         public bool Bound;
+        public string BoundClip = "Bound";
 
         public void Place(Vector3 at) => host.position = at;
         public void Lay(Vector3 at, Quaternion turned) => host.SetPositionAndRotation(at, turned);
@@ -75,6 +82,7 @@ namespace AshAndSalt
 
         public void Push(Vector3 from, float distance)
         {
+            if (Scripted) { Salted?.Invoke(); return; }
             SyncState(); // the hit may just have changed who is active
             Vector3 dir = Position - from;
             dir.y = 0;
@@ -93,10 +101,16 @@ namespace AshAndSalt
         {
             if (Bound)
             {
-                if (hostView != null) hostView.Loop("Bound");
+                if (hostView != null) hostView.Loop(BoundClip);
                 return;
             }
             float dt = Time.deltaTime;
+            if (Scripted)
+            {
+                flash -= dt;
+                Paint();
+                return;
+            }
             if (player.Model.Alive) Model.Tick(dt);
             SyncState();
             flash -= dt;

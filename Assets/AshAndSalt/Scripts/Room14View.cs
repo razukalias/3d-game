@@ -32,7 +32,7 @@ namespace AshAndSalt
         readonly Dictionary<Transform, Vector3> flameSizes = new Dictionary<Transform, Vector3>();
 
         Material atlasA, atlasB, glowBase;
-        Texture2D flameTexture, glowTexture;
+        Texture2D flameTexture, glowTexture, shadowTexture;
         Transform mirrorWorld, reflection, fireRoot;
         Transform[] realBones, mirrorBones;
         Transform realPlayer;
@@ -43,16 +43,24 @@ namespace AshAndSalt
 
         public static bool InBathroom(Vector3 p) => p.x < -5.06f;
 
-        /// <summary>Keeps the camera where the walls do not block the picture.</summary>
+        /// <summary>Pulls the camera closer to the player instead of letting it leave the room.</summary>
         public static Vector3 KeepCamera(Vector3 cam, Vector3 player)
         {
-            cam.y = Mathf.Min(cam.y, 2.85f);
-            if (InBathroom(player))
-            {
-                cam.x = Mathf.Min(cam.x, -5.2f);
-                cam.z = Mathf.Min(cam.z, MirrorZ - 0.06f);
-            }
+            bool bath = InBathroom(player);
+            float west = bath ? -7.9f : -4.85f, east = bath ? -5.2f : 4.85f, south = -3.35f, north = bath ? MirrorZ - 0.06f : 3.35f;
+            Vector3 head = player + Vector3.up * 1.6f, d = cam - head;
+            float t = 1;
+            if (d.x > 0.01f) t = Mathf.Min(t, (east - head.x) / d.x);
+            if (d.x < -0.01f) t = Mathf.Min(t, (west - head.x) / d.x);
+            if (d.z > 0.01f) t = Mathf.Min(t, (north - head.z) / d.z);
+            if (d.z < -0.01f) t = Mathf.Min(t, (south - head.z) / d.z);
+            if (d.magnitude > 1.15f) t = Mathf.Max(t, 1.15f / d.magnitude); // never inside his head
+            cam = head + d * Mathf.Min(t, 1);
+
+            // These two walls have another room behind them, so the camera may not pass them at all.
+            if (bath) { cam.x = Mathf.Min(cam.x, east); cam.z = Mathf.Min(cam.z, north); }
             else cam.x = Mathf.Max(cam.x, -4.93f);
+            cam.y = Mathf.Min(cam.y, 2.85f);
             return cam;
         }
 
@@ -280,6 +288,24 @@ namespace AshAndSalt
             return g.transform;
         }
 
+        /// <summary>One tongue of flame, for the moment the floor bursts open.</summary>
+        public Transform Flame(Vector3 at) => Glow(at, flameTexture, new Color(1.8f, 1.1f, 0.7f, 1));
+
+        /// <summary>A dark patch on the floor under somebody. It goes when they go.</summary>
+        public void Shadow(Transform owner, float size)
+        {
+            if (shadowTexture == null)
+                shadowTexture = Painted(64, 64, (u, v) => new Color(0, 0, 0, 0.8f * Mathf.SmoothStep(0, 1, 1.25f * (1 - 2 * new Vector2(u - 0.5f, v - 0.5f).magnitude))));
+            Transform t = Glow(Vector3.zero, shadowTexture, Color.white);
+            t.name = "Shadow";
+            Material m = t.GetComponent<Renderer>().material;
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha); // darken instead of glow
+            m.renderQueue = 2990;
+            t.rotation = Quaternion.Euler(90, 24, 0);
+            t.localScale = new Vector3(size * 1.7f, size * 3.0f, 1);
+            t.gameObject.AddComponent<FloorShadow>().Owner = owner;
+        }
+
         public void SetFire(bool burning)
         {
             string state = burning ? "_Fire" : "_Night";
@@ -324,6 +350,23 @@ namespace AshAndSalt
                 f.localScale = new Vector3(size.x * (1.25f - 0.4f * n), size.y * (0.65f + 0.7f * n), 1);
                 f.localPosition = new Vector3(f.localPosition.x, f.localScale.y * 0.47f, f.localPosition.z);
             }
+        }
+    }
+
+    /// <summary>Keeps a shadow on the floor under its owner.</summary>
+    [DefaultExecutionOrder(50)]
+    public class FloorShadow : MonoBehaviour
+    {
+        public Transform Owner;
+        Renderer patch;
+
+        void Awake() => patch = GetComponent<Renderer>();
+
+        void LateUpdate()
+        {
+            if (Owner == null) { Destroy(gameObject); return; }
+            patch.enabled = Owner.gameObject.activeInHierarchy;
+            transform.position = new Vector3(Owner.position.x, 0.02f, Owner.position.z) + transform.up * 0.35f * transform.localScale.y * 0.4f;
         }
     }
 }
